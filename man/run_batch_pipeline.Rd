@@ -5,46 +5,78 @@
 \title{Run the full batch fermentation pipeline}
 \usage{
 run_batch_pipeline(
-  protokoll_path = ".",
+  protokoll_path = "data",
+  projekt = NULL,
   bad_channels = character(0),
+  output_dir = "results",
+  file_stem = "batchtest_results",
   export_xlsx = FALSE
 )
 }
 \arguments{
-\item{protokoll_path}{Character scalar. Path to the protocol \code{.xlsx} file
-containing both the sample sheet and gas measurement sheets. Default \code{"."}.}
+\item{protokoll_path}{Character scalar. Directory containing the protocol
+file (\code{Protokoll*.xlsx}) with the sample sheet and the gas measurement
+sheets. Default \code{"data"}.}
 
-\item{bad_channels}{Character vector. Measurement positions to exclude.
-Default \code{character(0)}.}
+\item{projekt}{Character scalar or \code{NULL}. Prepended to the output file
+names (\verb{YYYYMMDD_<projekt>_<file_stem>.*}). Default \code{NULL} (no prefix).}
+
+\item{bad_channels}{Character vector. Measurement positions (\code{messplatz})
+to exclude, e.g. \code{c("w1-1", "w3-12")}. Default \code{character(0)}.}
+
+\item{output_dir}{Character scalar. Directory for the output files,
+created if needed. Default \code{"results"}.}
+
+\item{file_stem}{Character scalar. Base name of the output files, without
+date prefix or extension. Default \code{"batchtest_results"}.}
+
+\item{export_xlsx}{Logical. Also write an \code{.xlsx} with one sheet per
+results table? The \code{.rds} is always written. Default \code{FALSE}.}
 }
 \value{
-A named list with elements:
+Invisibly, a named list with elements:
 \describe{
-\item{\code{proben}}{Sample table.}
-\item{\code{gas}}{Full per-timestamp gas data from \code{\link[=calc_gasvol]{calc_gasvol()}}.}
-\item{\code{daily}}{Daily summaries from \code{\link[=calc_daily]{calc_daily()}}.}
-\item{\code{condition}}{Termination criterion flags (\verb{$condition} from \code{\link[=calc_termination]{calc_termination()}}).}
-\item{\code{abbruch_wide}}{Daily \code{vol_perc} per position in wide format
-(\verb{$abbruch_wide} from \code{\link[=calc_termination]{calc_termination()}}). Useful for inspection and export.}
-\item{\code{yields}}{Final yield results from \code{\link[=calc_yields]{calc_yields()}}.}
-\item{\code{validity}}{Pairwise replicate deviations from \code{\link[=check_validity]{check_validity()}}.}
+\item{\code{yields_daily}}{Daily cumulative yields per position, from
+\code{\link[=calc_yields]{calc_yields()}}.}
+\item{\code{yields}}{Final yields per position (last valid day), from
+\code{\link[=calc_yields]{calc_yields()}}.}
+\item{\code{validity}}{Pairwise replicate deviations, from
+\code{\link[=check_validity]{check_validity()}}.}
+\item{\code{abbruch}}{Daily \code{vol_perc} per position in long format, from
+\code{\link[=calc_termination]{calc_termination()}}.}
+\item{\code{abbruch_wide}}{The same in wide format (one column per
+position), from \code{\link[=calc_termination]{calc_termination()}}.}
 }
 }
 \description{
 Convenience wrapper that calls all pipeline steps in sequence:
-\code{\link[=import_samples]{import_samples()}},
-\code{\link[=calc_gasvol]{calc_gasvol()}}, \code{\link[=calc_daily]{calc_daily()}},
-\code{\link[=calc_termination]{calc_termination()}}, \code{\link[=calc_yields]{calc_yields()}}, and \code{\link[=check_validity]{check_validity()}}.
+\code{\link[=import_samples]{import_samples()}}, \code{\link[=import_gaswerte]{import_gaswerte()}}, \code{\link[=calc_gasvol]{calc_gasvol()}}, \code{\link[=calc_daily]{calc_daily()}},
+\code{\link[=calc_termination]{calc_termination()}}, \code{\link[=calc_yields]{calc_yields()}} and \code{\link[=check_validity]{check_validity()}}, draws the
+QC plots with \code{\link[=plot_qc]{plot_qc()}} and writes the results with
+\code{\link[LabExport:export_results]{LabExport::export_results()}}.
 }
+\section{Side effects}{
+
+Prints the QC plots from \code{\link[=plot_qc]{plot_qc()}} and writes
+\verb{YYYYMMDD_[<projekt>_]<file_stem>.rds} (and \code{.xlsx} if
+\code{export_xlsx = TRUE}) to \code{output_dir}.
+}
+
 \examples{
 \dontrun{
 results <- run_batch_pipeline(
-  protokoll_path = "./GT_JJJ_##_Protokoll.xlsx",
-  bad_channels   = c("w1-1", "w3-12")
+  protokoll_path = "data",
+  projekt        = "GT_2024_01",
+  bad_channels   = c("w1-1", "w3-12"),
+  export_xlsx    = TRUE
 )
 
 results$yields
 results$validity
 }
 
+}
+\seealso{
+\code{\link[LabExport:export_results]{LabExport::export_results()}}, \code{\link[LabExport:use_template]{LabExport::use_template()}} for
+the report template \code{batch_results_template.qmd}.
 }

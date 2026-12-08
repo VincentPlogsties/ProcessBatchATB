@@ -1,0 +1,141 @@
+---
+title: "Batchtest – Ergebnisse"
+date: today
+lang: de
+format:
+  html:
+    embed-resources: true
+    toc: true
+  docx:
+    toc: true
+execute:
+  echo: false
+  warning: false
+  message: false
+params:
+  results_file: ""       # path to *_results.rds; "" = newest *results*.rds in results_dir
+  results_dir: "."       # relative to this .qmd
+  max_dev_perc: 10       # validity threshold in % (adjust to VDI 4630 case)
+  show_blanks: false     # include "Blind W.." positions in tables and plots
+  digits: 1
+---
+
+```{r setup}
+library(LabExport)
+
+# --- Load the pipeline results (written by run_batch_pipeline()) ---------
+rds <- params$results_file
+if (!nzchar(rds)) {
+  files <- list.files(params$results_dir, pattern = "results.*\\.rds$",
+                      full.names = TRUE)
+  if (length(files) == 0) stop("No *results*.rds found in ", params$results_dir)
+  rds <- files[which.max(file.mtime(files))]
+}
+results <- readRDS(rds)
+
+# Optionally drop blank positions everywhere
+drop_blanks <- function(df) {
+  if (params$show_blanks) return(df)
+  df[!grepl("blind", df$probe, ignore.case = TRUE), ]
+}
+
+# --- Labels: LabExport defaults + batch-specific columns ------------------
+labels <- dplyr::bind_rows(
+  lab_labels,
+  tibble::tribble(
+    ~group,  ~key,              ~label,
+    "batch", "wanne",           "Wanne",
+    "batch", "n",               "n",
+    "batch", "biogas_yield_fm", "Y_{B}\n[LN kg FM^{-1}]",
+    "batch", "methane_yield_fm","Y_{M}\n[LN kg FM^{-1}]",
+    "batch", "pruefglied",      "Prüfglied",
+    "batch", "biogas_mean",     "Y_{B} Mittel\n[LN kg FM^{-1}]",
+    "batch", "biogas_diff",     "Δ Y_{B}\n[LN kg FM^{-1}]",
+    "batch", "biogas_dev_pct",  "Abw. Y_{B}\n[%]",
+    "batch", "ch4_mean",        "CH_{4} Mittel\n[Vol%]",
+    "batch", "ch4_diff",        "Δ CH_{4}\n[Vol%]",
+    "batch", "ch4_dev_pct",     "Abw. CH_{4}\n[%]"
+  )
+)
+
+yield_cols <- c("day", "methane_perc", "biogas_yield_fm", "methane_yield_fm")
+```
+
+Datengrundlage: `r basename(rds)`
+
+## Validität
+
+Paarweise Abweichung der Wiederholungen je Probe und Wanne.
+Abweichungen > `r params$max_dev_perc` % sind rot markiert.
+
+```{r validity}
+val <- results$validity |>
+  drop_blanks() |>
+  dplyr::arrange(wanne, probe, pruefglied)
+
+num_cols <- c("biogas_mean", "biogas_diff", "biogas_dev_pct",
+              "ch4_mean", "ch4_diff", "ch4_dev_pct")
+over_bg  <- which(val$biogas_dev_pct > params$max_dev_perc)
+over_ch4 <- which(val$ch4_dev_pct    > params$max_dev_perc)
+
+val |>
+  dplyr::select(wanne, probe, pruefglied, dplyr::all_of(num_cols)) |>
+  dplyr::mutate(dplyr::across(dplyr::all_of(num_cols),
+                              \(x) fmt_num(x, params$digits))) |>
+  make_ft(labels = labels, id_cols = c("wanne", "probe", "pruefglied"),
+          group_cols = c("wanne", "probe")) |>
+  flextable::color(i = over_bg,  j = "biogas_dev_pct", color = "red") |>
+  flextable::bold( i = over_bg,  j = "biogas_dev_pct") |>
+  flextable::color(i = over_ch4, j = "ch4_dev_pct",    color = "red") |>
+  flextable::bold( i = over_ch4, j = "ch4_dev_pct")
+```
+
+## Erträge
+
+Mittelwert (Min–Max) der Wiederholungen am Versuchsende.
+
+```{r yields}
+yld <- results$yields |>
+  drop_blanks() |>
+  dplyr::group_by(wanne, probe) |>
+  dplyr::summarise(
+    n = dplyr::n(),
+    dplyr::across(dplyr::all_of(yield_cols),
+                  \(x) fmt_mean_span(x, digits = params$digits)),
+    .groups = "drop"
+  ) |>
+  dplyr::arrange(wanne, probe)
+
+make_ft(yld, labels = labels, id_cols = c("wanne", "probe"),
+        group_cols = "wanne")
+```
+
+## Biogasertrag je Wanne
+
+Mittelwert ± Standardabweichung der Wiederholungen.
+
+```{r plots}
+#| results: asis
+#| fig-width: 6
+#| fig-height: 4
+plot_data <- results$yields_daily |>
+  drop_blanks() |>
+  dplyr::group_by(wanne, probe, day) |>
+  dplyr::summarise(
+    biogas_yield_fm_sd = stats::sd(biogas_yield_fm, na.rm = TRUE),
+    biogas_yield_fm    = mean(biogas_yield_fm, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+plots <- split(plot_data, plot_data$wanne) |>
+  purrr::imap(\(df, w) line_plot(df, "day", "biogas_yield_fm",
+                                 colour = "probe",
+                                 y_sd = "biogas_yield_fm_sd",
+                                 labels = labels, y_linebreaks = TRUE))
+
+for (w in names(plots)) {
+  cat("\n\n### Wanne ", w, "\n\n", sep = "")
+  print(plots[[w]])
+  cat("\n\n")
+}
+```

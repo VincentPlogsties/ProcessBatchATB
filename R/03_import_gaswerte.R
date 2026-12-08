@@ -12,7 +12,7 @@
 #' @param path Character scalar. Path to the protocol `.xlsx` file.
 #' Default `"."` (project root folder)
 #'
-#' @param excel_origin Character scalar. Date origin for numeric dates.
+#' @param date_origin Character scalar. Date origin for numeric dates.
 #'   Defaults to Excel `"1899-12-30"`.
 #'
 #' @return A long-format tibble with one row per measurement position per

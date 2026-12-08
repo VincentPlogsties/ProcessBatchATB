@@ -10,7 +10,7 @@ import_gaswerte(path = ".", date_origin = "1899-12-30")
 \item{path}{Character scalar. Path to the protocol \code{.xlsx} file.
 Default \code{"."} (project root folder)}
 
-\item{excel_origin}{Character scalar. Date origin for numeric dates.
+\item{date_origin}{Character scalar. Date origin for numeric dates.
 Defaults to Excel \code{"1899-12-30"}.}
 }
 \value{

@@ -1,32 +1,54 @@
 #' Run the full batch fermentation pipeline
 #'
 #' Convenience wrapper that calls all pipeline steps in sequence:
-#' [import_samples()],
-#' [calc_gasvol()], [calc_daily()],
-#' [calc_termination()], [calc_yields()], and [check_validity()].
+#' [import_samples()], [import_gaswerte()], [calc_gasvol()], [calc_daily()],
+#' [calc_termination()], [calc_yields()] and [check_validity()], draws the
+#' QC plots with [plot_qc()] and writes the results with
+#' [LabExport::export_results()].
 #'
-#' @param protokoll_path Character scalar. Path to the protocol `.xlsx` file
-#'   containing both the sample sheet and gas measurement sheets. Default `"."`.
-#' @param bad_channels Character vector. Measurement positions to exclude.
-#'   Default `character(0)`.
+#' @param protokoll_path Character scalar. Directory containing the protocol
+#'   file (`Protokoll*.xlsx`) with the sample sheet and the gas measurement
+#'   sheets. Default `"data"`.
+#' @param projekt Character scalar or `NULL`. Prepended to the output file
+#'   names (`YYYYMMDD_<projekt>_<file_stem>.*`). Default `NULL` (no prefix).
+#' @param file_stem Character scalar. Base name of the output files, without
+#'   date prefix or extension. Default `"batchtest_results"`.
+#' @param bad_channels Character vector. Measurement positions (`messplatz`)
+#'   to exclude, e.g. `c("w1-1", "w3-12")`. Default `character(0)`.
+#' @param output_dir Character scalar. Directory for the output files,
+#'   created if needed. Default `"results"`.
+#' @param export_xlsx Logical. Also write an `.xlsx` with one sheet per
+#'   results table? The `.rds` is always written. Default `FALSE`.
 #'
-#' @return A named list with elements:
+#' @return Invisibly, a named list with elements:
 #' \describe{
-#'   \item{`proben`}{Sample table.}
-#'   \item{`gas`}{Full per-timestamp gas data from [calc_gasvol()].}
-#'   \item{`daily`}{Daily summaries from [calc_daily()].}
-#'   \item{`condition`}{Termination criterion flags (`$condition` from [calc_termination()]).}
-#'   \item{`abbruch_wide`}{Daily `vol_perc` per position in wide format
-#'     (`$abbruch_wide` from [calc_termination()]). Useful for inspection and export.}
-#'   \item{`yields`}{Final yield results from [calc_yields()].}
-#'   \item{`validity`}{Pairwise replicate deviations from [check_validity()].}
+#'   \item{`yields_daily`}{Daily cumulative yields per position, from
+#'     [calc_yields()].}
+#'   \item{`yields`}{Final yields per position (last valid day), from
+#'     [calc_yields()].}
+#'   \item{`validity`}{Pairwise replicate deviations, from
+#'     [check_validity()].}
+#'   \item{`abbruch`}{Daily `vol_perc` per position in long format, from
+#'     [calc_termination()].}
+#'   \item{`abbruch_wide`}{The same in wide format (one column per
+#'     position), from [calc_termination()].}
 #' }
+#'
+#' @section Side effects:
+#' Prints the QC plots from [plot_qc()] and writes
+#' `YYYYMMDD_[<projekt>_]<file_stem>.rds` (and `.xlsx` if
+#' `export_xlsx = TRUE`) to `output_dir`.
+#'
+#' @seealso [LabExport::export_results()], [LabExport::use_template()] for
+#'   the report template `batch_results_template.qmd`.
 #'
 #' @examples
 #' \dontrun{
 #' results <- run_batch_pipeline(
-#'   protokoll_path = "./GT_JJJ_##_Protokoll.xlsx",
-#'   bad_channels   = c("w1-1", "w3-12")
+#'   protokoll_path = "data",
+#'   projekt        = "GT_2024_01",
+#'   bad_channels   = c("w1-1", "w3-12"),
+#'   export_xlsx    = TRUE
 #' )
 #'
 #' results$yields
@@ -34,21 +56,17 @@
 #' }
 #'
 #' @export
-#'
-
-# devtools::document()   # regenerates man/ files from roxygen comments
-# devtools::check()      # runs R CMD CHECK — catches missing imports, broken docs, etc.
-# devtools::test()       # runs the tests in tests/testthat/
-
 run_batch_pipeline <- function(
-    protokoll_path = ".",
-    bad_channels     = character(0),
-    export_xlsx = FALSE # in addition to standard .rds file
-)
-{
+    protokoll_path = "data",
+    projekt        = NULL,
+    bad_channels   = character(0),
+    output_dir     = "results",
+    file_stem      = "batchtest_results",
+    export_xlsx    = FALSE
+) {
   message("=== ProcessBatchATB Pipeline ===")
 
-  message("1/8] Importing sample protocol...")
+  message("[1/8] Importing sample protocol...")
   samples <- import_samples(protokoll_path)
 
   message("[2/8] Importing gas measurements...")
@@ -67,7 +85,7 @@ run_batch_pipeline <- function(
   df_yields   <- calc_yields(df_daily, termination_result$condition)
   df_validity <- check_validity(df_yields$yields)
 
-  message("[7/8] plotting cummulative daily volumes...")
+  message("[7/8] Plotting cumulative daily volumes...")
   plot_qc(df_daily, termination_result$abbruch)
 
   results <- list(
@@ -77,8 +95,20 @@ run_batch_pipeline <- function(
     abbruch      = termination_result$abbruch,
     abbruch_wide = termination_result$abbruch_wide
   )
+
   message("[8/8] Exporting results...")
-  export_data(results, path = protokoll_path, write_xlsx = export_xlsx)
+  LabExport::export_results(
+    results,
+    projekt    = projekt,
+    output_dir = output_dir,
+    file_stem  = file_stem,
+    write_xlsx = export_xlsx
+  )
 
   invisible(results)
 }
+
+# devtools::document()   # regenerates man/ files from roxygen comments
+# devtools::check()      # runs R CMD check: missing imports, broken docs, etc.
+# devtools::test()       # runs the tests in tests/testthat/
+

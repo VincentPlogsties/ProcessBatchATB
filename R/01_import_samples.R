@@ -37,7 +37,7 @@ import_samples <- function(path = ".")
     dplyr::rename_with(
       ~ stringr::str_replace_all(
         .x,
-        c("ö" = "oe", "ä" = "ae", "ü" = "ue")
+        c("\u00f6" = "oe", "\u00e4" = "ae", "\u00fc" = "ue")
       )
     ) |>
     janitor::clean_names() |>

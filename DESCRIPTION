@@ -22,12 +22,14 @@ Imports:
     stringr,
     lubridate,
     janitor,
-    tibble,
     rlang,
     ggplot2,
-    openxlsx
+    LabExport
+Remotes:
+    VincentPlogsties/LabExport
 Suggests:
     testthat (>= 3.0.0),
+    tibble,
     knitr,
     rmarkdown
 Config/testthat/edition: 3

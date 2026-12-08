@@ -1,31 +1,42 @@
 #' Check replicate validity per VDI 4630
 #'
 #' Computes pairwise deviations between all replicate measurement positions
-#' within each substrate variant and trough (`wanne`). VDI 4630 requires that
-#' the deviation between any two replicates does not exceed defined thresholds
-#' (typically < 5–20% depending on the homogeneity of the substrate).
+#' of the same sample (`probe`) in the same trough (`wanne`), for the final
+#' biogas yield and the final methane content. VDI 4630 requires that the
+#' deviation between replicates does not exceed defined thresholds
+#' (typically < 5–20 % depending on the homogeneity of the substrate).
 #'
 #' All pairwise combinations are generated with [utils::combn()], so the
-#' function works for 2 or more replicates. For single-replicate positions, the
-#' position ID is returned with `NA` deviation values.
+#' function works for 2 or more replicates. Groups with only one position
+#' have no pair and are dropped from the result.
 #'
-#' @param df_yields$yields A tibble as returned by [calc_yields()], containing final
-#'   cumulative volumes per measurement position.
+#' @param yields A tibble as returned in `$yields` by [calc_yields()], with
+#'   one row per measurement position and columns `projekt`, `probe`,
+#'   `wanne`, `messplatz`, `biogas_yield_fm` and `methane_perc`.
 #'
-#' @return A tibble with one row per pair of replicates per variant per trough,
-#'   containing columns `projekt`, `probe`, `wanne`, `pruefglied` (pair of
-#'   `messplatz` IDs), `biogas_mean` and `ch4_mean`  (mean cumulative biogas yield and mean methane content of the pair),
-#'   `biogas_diff` and `ch4_diff`(absolute difference of the pair), `biogas_dev_pct` and `ch4_dev_pct` (relative
-#'   difference of the pair in %).
+#' @return A tibble with one row per pair of replicates per `projekt`,
+#'   `probe` and `wanne`, with columns:
+#' \describe{
+#'   \item{`pruefglied`}{The pair of `messplatz` IDs, e.g. `"w1-2-w1-3"`.}
+#'   \item{`biogas_mean`, `ch4_mean`}{Mean final biogas yield (mL/g FM)
+#'     and mean methane content (%) of the pair.}
+#'   \item{`biogas_diff`, `ch4_diff`}{Absolute difference within the pair.}
+#'   \item{`biogas_dev_pct`, `ch4_dev_pct`}{Difference relative to the pair
+#'     mean, in %.}
+#' }
 #'
 #' @references
 #' VDI 4630 (2016), Section 5.3.4.
 #'
-#' @seealso [calc_yields()]
+#' @seealso [calc_yields()], [run_batch_pipeline()]
 #'
 #' @examples
 #' \dontrun{
-#' validity <- check_validity(df_yields$yields)
+#' df_yields <- calc_yields(daily, term$condition)
+#' validity  <- check_validity(df_yields$yields)
+#'
+#' # pairs above 10 % deviation
+#' dplyr::filter(validity, biogas_dev_pct > 10)
 #' }
 #'
 #' @export

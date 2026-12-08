@@ -7,30 +7,41 @@
 check_validity(yields)
 }
 \arguments{
-\item{df_yields$yields}{A tibble as returned by \code{\link[=calc_yields]{calc_yields()}}, containing final
-cumulative volumes per measurement position.}
+\item{yields}{A tibble as returned in \verb{$yields} by \code{\link[=calc_yields]{calc_yields()}}, with
+one row per measurement position and columns \code{projekt}, \code{probe},
+\code{wanne}, \code{messplatz}, \code{biogas_yield_fm} and \code{methane_perc}.}
 }
 \value{
-A tibble with one row per pair of replicates per variant per trough,
-containing columns \code{projekt}, \code{probe}, \code{wanne}, \code{pruefglied} (pair of
-\code{messplatz} IDs), \code{biogas_mean} and \code{ch4_mean}  (mean cumulative biogas yield and mean methane content of the pair),
-\code{biogas_diff} and \code{ch4_diff}(absolute difference of the pair), \code{biogas_dev_pct} and \code{ch4_dev_pct} (relative
-difference of the pair in \%).
+A tibble with one row per pair of replicates per \code{projekt},
+\code{probe} and \code{wanne}, with columns:
+\describe{
+\item{\code{pruefglied}}{The pair of \code{messplatz} IDs, e.g. \code{"w1-2-w1-3"}.}
+\item{\code{biogas_mean}, \code{ch4_mean}}{Mean final biogas yield (mL/g FM)
+and mean methane content (\%) of the pair.}
+\item{\code{biogas_diff}, \code{ch4_diff}}{Absolute difference within the pair.}
+\item{\code{biogas_dev_pct}, \code{ch4_dev_pct}}{Difference relative to the pair
+mean, in \%.}
+}
 }
 \description{
 Computes pairwise deviations between all replicate measurement positions
-within each substrate variant and trough (\code{wanne}). VDI 4630 requires that
-the deviation between any two replicates does not exceed defined thresholds
-(typically < 5–20\% depending on the homogeneity of the substrate).
+of the same sample (\code{probe}) in the same trough (\code{wanne}), for the final
+biogas yield and the final methane content. VDI 4630 requires that the
+deviation between replicates does not exceed defined thresholds
+(typically < 5–20 \% depending on the homogeneity of the substrate).
 }
 \details{
 All pairwise combinations are generated with \code{\link[utils:combn]{utils::combn()}}, so the
-function works for 2 or more replicates. For single-replicate positions, the
-position ID is returned with \code{NA} deviation values.
+function works for 2 or more replicates. Groups with only one position
+have no pair and are dropped from the result.
 }
 \examples{
 \dontrun{
-validity <- check_validity(df_yields$yields)
+df_yields <- calc_yields(daily, term$condition)
+validity  <- check_validity(df_yields$yields)
+
+# pairs above 10 \% deviation
+dplyr::filter(validity, biogas_dev_pct > 10)
 }
 
 }
@@ -38,5 +49,5 @@ validity <- check_validity(df_yields$yields)
 VDI 4630 (2016), Section 5.3.4.
 }
 \seealso{
-\code{\link[=calc_yields]{calc_yields()}}
+\code{\link[=calc_yields]{calc_yields()}}, \code{\link[=run_batch_pipeline]{run_batch_pipeline()}}
 }
