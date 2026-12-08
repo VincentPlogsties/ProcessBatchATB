@@ -3,9 +3,6 @@ title: "Batchtest – Ergebnisse"
 date: today
 lang: de
 format:
-  html:
-    embed-resources: true
-    toc: true
   docx:
     toc: true
 execute:
@@ -50,10 +47,10 @@ labels <- dplyr::bind_rows(
     "batch", "methane_yield_fm","Y_{M}\n[LN kg FM^{-1}]",
     "batch", "pruefglied",      "Prüfglied",
     "batch", "biogas_mean",     "Y_{B} Mittel\n[LN kg FM^{-1}]",
-    "batch", "biogas_diff",     "Δ Y_{B}\n[LN kg FM^{-1}]",
+    "batch", "biogas_diff",     "Diff. Y_{B}\n[LN kg FM^{-1}]",
     "batch", "biogas_dev_pct",  "Abw. Y_{B}\n[%]",
     "batch", "ch4_mean",        "CH_{4} Mittel\n[Vol%]",
-    "batch", "ch4_diff",        "Δ CH_{4}\n[Vol%]",
+    "batch", "ch4_diff",        "Diff. CH_{4}\n[Vol%]",
     "batch", "ch4_dev_pct",     "Abw. CH_{4}\n[%]"
   )
 )
@@ -137,5 +134,31 @@ for (w in names(plots)) {
   cat("\n\n### Wanne ", w, "\n\n", sep = "")
   print(plots[[w]])
   cat("\n\n")
+}
+```
+
+## Blindproben
+
+Biogasertrag aller Blindproben (Inokulum), Mittelwert ± Standardabweichung
+der Wiederholungen.
+
+```{r blanks}
+#| fig-width: 6
+#| fig-height: 4
+blank_data <- results$yields_daily |>
+  dplyr::filter(grepl("blind", probe, ignore.case = TRUE)) |>
+  dplyr::group_by(probe, day) |>
+  dplyr::summarise(
+    biogas_yield_fm_sd = stats::sd(biogas_yield_fm, na.rm = TRUE),
+    biogas_yield_fm    = mean(biogas_yield_fm, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+if (nrow(blank_data) > 0) {
+  line_plot(blank_data, "day", "biogas_yield_fm",
+            colour = "probe", y_sd = "biogas_yield_fm_sd",
+            labels = labels, y_linebreaks = TRUE)
+} else {
+  cat("Keine Blindproben gefunden.")
 }
 ```
