@@ -58,7 +58,58 @@ labels <- dplyr::bind_rows(
 yield_cols <- c("day", "methane_perc", "biogas_yield_fm", "methane_yield_fm")
 ```
 
-Datengrundlage: `r basename(rds)`
+```{r info}
+yd       <- results$yields_daily
+projekte <- paste(unique(results$yields$projekt), collapse = ", ")
+gaertest <- paste(unique(results$yields$gaertest), collapse = ", ")
+start    <- format(min(yd$datum), "%d.%m.%Y")
+ende     <- format(max(yd$datum), "%d.%m.%Y")
+n_proben <- length(unique(drop_blanks(results$yields)$probe))
+
+# Pairs above the validity threshold -> candidates for repetition
+repeat_candidates <- results$validity |>
+  drop_blanks() |>
+  dplyr::filter(biogas_dev_pct > params$max_dev_perc |
+                  ch4_dev_pct > params$max_dev_perc) |>
+  dplyr::distinct(wanne, probe)
+```
+
+## Versuchsbeschreibung
+
+| | |
+|---|---|
+| Projekt | `r projekte` |
+| Gärtest | `r gaertest` |
+| Versuchszeitraum | `r start` – `r ende` (max. `r max(yd$day)` Tage) |
+| Anzahl Proben | `r n_proben` (ohne Blindproben) |
+| Datengrundlage | `r basename(rds)` |
+
+<!-- Kurzbeschreibung des Versuchs: Ziel, Substrate, Inokulum ... -->
+_Kurzbeschreibung des Versuchs eintragen._
+
+### Abweichungen von der Standardmethodik
+
+<!-- z. B. abweichende Temperatur, Einwaage, Versuchsdauer, Inokulum -->
+- _keine_ / _Abweichung eintragen_
+
+### Besondere Vorkommnisse
+
+<!-- z. B. Ausfall von Messplätzen, Undichtigkeiten, Stromausfall,
+     Messfehler; ausgeschlossene Messplätze (bad_channels) nennen -->
+- _keine_ / _Vorkommnis eintragen (Datum, Messplatz, Auswirkung)_
+
+### Zu wiederholende Proben
+
+<!-- Endgültige Liste eintragen; die Tabelle unten ist nur ein Vorschlag -->
+- _keine_ / _Probe, Grund_
+
+`r if (nrow(repeat_candidates) > 0) paste0("Vorschlag: Proben mit Abweichung der Wiederholungen > ", params$max_dev_perc, " % (siehe Validität):") else paste0("Alle Wiederholungen liegen innerhalb von ", params$max_dev_perc, " %.")`
+
+```{r repeat}
+if (nrow(repeat_candidates) > 0) {
+  make_ft(repeat_candidates, labels = labels, id_cols = c("wanne", "probe"))
+}
+```
 
 ## Validität
 
