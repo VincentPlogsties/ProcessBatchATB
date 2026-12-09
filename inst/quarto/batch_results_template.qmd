@@ -4,7 +4,14 @@ date: today
 lang: de
 format:
   docx:
-    toc: false
+    toc: true
+    # same size and resolution as LabExport::save_plot() (15 x 10 cm, 300 dpi)
+    fig-width: 5.91
+    fig-height: 3.94
+    fig-dpi: 300
+knitr:
+  opts_chunk:
+    dev: "ragg_png"      # anti-aliased PNGs like ggsave(); needs package ragg
 execute:
   echo: false
   warning: false
@@ -60,7 +67,8 @@ yield_cols <- c("day", "methane_perc", "biogas_yield_fm", "methane_yield_fm")
 
 ```{r info}
 yd       <- results$yields_daily
-projekte <- paste(unique(results$yields$projekt), collapse = ", ")
+projekte <- unique(results$yields$projekt)
+projekte <- paste(projekte[!projekte %in% "inokulum"], collapse = ", ")
 gaertest <- paste(unique(results$yields$gaertest), collapse = ", ")
 start    <- format(min(yd$datum), "%d.%m.%Y")
 ende     <- format(max(yd$datum), "%d.%m.%Y")
@@ -164,8 +172,6 @@ Mittelwert ± Standardabweichung der Wiederholungen.
 
 ```{r plots}
 #| results: asis
-#| fig-width: 6
-#| fig-height: 4
 plot_data <- results$yields_daily |>
   drop_blanks() |>
   dplyr::group_by(wanne, probe, day) |>
@@ -194,8 +200,6 @@ Biogasertrag aller Blindproben (Inokulum), Mittelwert ± Standardabweichung
 der Wiederholungen.
 
 ```{r blanks}
-#| fig-width: 6
-#| fig-height: 4
 blank_data <- results$yields_daily |>
   dplyr::filter(grepl("blind", probe, ignore.case = TRUE)) |>
   dplyr::group_by(probe, day) |>
